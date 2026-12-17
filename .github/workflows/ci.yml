@@ -11,6 +11,15 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      editorial-postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: local-qa-only
+          POSTGRES_DB: editorial_test
+        ports:
+          - 5432/tcp
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -22,6 +31,8 @@ jobs:
       - name: Audit Python dependencies
         run: pip-audit
       - name: Test
+        env:
+          EDITORIAL_TEST_PG_PORT: ${{ job.services.editorial-postgres.ports[5432] }}
         run: pytest
 
   deploy:

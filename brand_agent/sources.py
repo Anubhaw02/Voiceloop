@@ -14,6 +14,7 @@ import feedparser
 import httpx
 
 from .models import ResearchItem
+from .fulltext import html_to_text
 from .scoring import clean_text
 
 
@@ -268,6 +269,28 @@ class RSSSource(BaseHTTPSource):
         return items
 
 
+class ComparisonSource(BaseHTTPSource):
+    """An original survey or usage report kept as comparative context, not a news lead."""
+
+    def __init__(self, spec, **kwargs):
+        super().__init__(**kwargs)
+        self.spec = spec
+        self.name = spec["name"]
+
+    def discover(self):
+        spec = self.spec
+        response = self.client.get(spec["url"])
+        response.raise_for_status()
+        text = " ".join(html_to_text(response.text).split())
+        start = text.casefold().find(spec["anchor"].casefold())
+        if start < 0:
+            raise ValueError("Comparison passage not found on original report")
+        return [ResearchItem(id=_id_for(self.name, spec["title"]), title=spec["title"],
+                             abstract=text[start:start + 1600], url=spec["url"], source_name=self.name,
+                             source_type="comparison_report", publication_status="historical_comparison_only",
+                             content_hash=_hash_title(spec["title"]))]
+
+
 class StaticJSONSource:
     name = "Curated local seed"
 
@@ -294,6 +317,8 @@ def build_sources(config: dict[str, Any], project_root: Path) -> list[ResearchSo
     lookback = int(config.get("lookback_days", 45))
 
     sources: list[ResearchSource] = [StaticJSONSource(project_root / "data" / "sample_items.json")]
+    sources.extend(ComparisonSource(spec, timeout=timeout, user_agent=user_agent)
+                   for spec in config.get("comparison_sources", []))
     sources.append(
         ArxivSource(
             list(config.get("arxiv_queries", [])),

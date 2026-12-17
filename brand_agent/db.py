@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -385,12 +386,15 @@ class Database:
         source_type: str = "",
         newest: bool = False,
         offset: int = 0,
+        published_since: str = "",
     ) -> list[ResearchItem]:
         conditions = [research_items.c.score >= minimum_score]
         if not include_quarantined:
             conditions.append(research_items.c.status != "quarantined")
         if topic:
             conditions.append(research_items.c.topic == topic)
+        if published_since:
+            conditions.append(research_items.c.published_at >= published_since)
         if source_type:
             conditions.append(research_items.c.source_type == source_type)
         if query:
@@ -559,6 +563,72 @@ class Database:
                 select(drafts).where(and_(drafts.c.brief_id == brief_id, drafts.c.platform == platform))
             ).mappings().first()
         return self._draft_from_row(row) if row else None
+
+    @staticmethod
+    def _coverage_query():
+        return (select(research_items.c.title, research_items.c.url, func.max(drafts.c.created_at).label("last_at"))
+                .select_from(drafts.join(research_briefs).join(research_items))
+                .group_by(research_items.c.id, research_items.c.title, research_items.c.url)
+                .order_by(desc("last_at")))
+
+    def recent_coverage(self) -> list[dict]:
+        with self.engine.connect() as connection:
+            return [dict(row) for row in connection.execute(self._coverage_query().limit(100)).mappings()]
+
+    def editorial_stories(self, *, since: str = "", item_id: str = "", limit: int = 2) -> list[dict]:
+        query = select(audit_log.c.detail_json).where(audit_log.c.event_type == "editorial_recommendation")
+        if since:
+            query = query.where(audit_log.c.created_at >= since)
+        if item_id:
+            query = query.where(audit_log.c.entity_id == item_id)
+        with self.engine.connect() as connection:
+            return [json.loads(row) for row in connection.scalars(query.order_by(desc(audit_log.c.id)).limit(limit))]
+
+    def queue_editorial_story(self, item, decision, versions, *, zone, weekly_limit, pending_limit,
+                              project_brief=None):
+        """Commit the reviewed versions and one weekly receipt together; never rewrite old drafts."""
+        from .editorial import editorial_week, same_story
+
+        if not versions:
+            return []
+        with self.engine.begin() as connection:
+            if self.backend == "postgresql":
+                connection.exec_driver_sql("SELECT pg_advisory_xact_lock(831447019)")
+            else:
+                connection.exec_driver_sql("BEGIN IMMEDIATE")
+            since = editorial_week(zone)
+            used = connection.scalar(select(func.count()).select_from(audit_log).where(
+                audit_log.c.event_type == "editorial_recommendation", audit_log.c.created_at >= since))
+            if used >= weekly_limit or any(same_story(item.title, item.url, r.title, r.url)
+                                            for r in connection.execute(self._coverage_query().limit(100))):
+                return []
+            links = {}
+            for draft in versions:
+                pending = connection.scalar(select(func.count()).select_from(drafts).where(
+                    drafts.c.platform == draft.platform, drafts.c.status == "pending_approval"))
+                if pending >= pending_limit:
+                    continue
+                if project_brief and not links:
+                    if connection.scalar(select(research_items.c.id).where(research_items.c.id == item.id)):
+                        return []
+                    now = utc_now()
+                    connection.execute(research_items.insert().values(
+                        id=item.id, title=item.title, abstract=item.abstract, url=item.url,
+                        source_name=item.source_name, source_type="project", publication_status="self_reported",
+                        authors_json="[]", raw_json="{}", content_hash=item.content_hash, score=0,
+                        score_json="{}", topic=item.topic, industry=item.industry, status="scored",
+                        created_at=now, updated_at=now))
+                    data = asdict(project_brief)
+                    data["founder_questions_json"] = json.dumps(data.pop("founder_questions"))
+                    connection.execute(research_briefs.insert().values(**data))
+                connection.execute(drafts.insert().values(**asdict(draft)))
+                links[draft.platform] = draft.id
+            if links:
+                connection.execute(audit_log.insert().values(
+                    event_type="editorial_recommendation", entity_type="item", entity_id=item.id,
+                    created_at=utc_now(), detail_json=json.dumps({**decision, "title": item.title, "drafts": links}),
+                ))
+            return list(links)
 
     def set_draft_card_json(self, draft_id: str, card_json: str) -> bool:
         """Updates image data unless the draft is already (being) published."""
@@ -903,6 +973,38 @@ class Database:
                     created_at=utc_now(),
                 )
             )
+
+    def field_records(self, kind: str, *, latest_only: bool = False) -> list[dict]:
+        query = select(audit_log.c.entity_id, audit_log.c.detail_json, audit_log.c.created_at).where(
+            audit_log.c.event_type == kind)
+        if latest_only:
+            newest = select(func.max(audit_log.c.id)).where(audit_log.c.event_type == kind).group_by(
+                audit_log.c.entity_id)
+            query = query.where(audit_log.c.id.in_(newest))
+        with self.engine.connect() as conn:
+            return [{**json.loads(row.detail_json), "id": row.entity_id, "at": row.created_at}
+                    for row in conn.execute(query.order_by(desc(audit_log.c.id)))]
+
+    def record_project(self, project_id: str, detail: dict) -> bool:
+        """A single personal workspace can have only one ongoing experiment."""
+        with self.engine.begin() as conn:
+            if self.backend == "postgresql":
+                conn.exec_driver_sql("SELECT pg_advisory_xact_lock(831447020)")
+            else:
+                conn.exec_driver_sql("BEGIN IMMEDIATE")
+            last = conn.execute(select(audit_log.c.entity_id, audit_log.c.detail_json)
+                                .where(audit_log.c.event_type == "field_project")
+                                .order_by(desc(audit_log.c.id)).limit(1)).first()
+            active = last and json.loads(last.detail_json)["status"] == "active"
+            if detail["status"] == "active":
+                if active:
+                    return False
+            elif not active or last.entity_id != project_id:
+                return False
+            conn.execute(audit_log.insert().values(
+                event_type="field_project", entity_type="project", entity_id=project_id,
+                created_at=utc_now(), detail_json=json.dumps(detail)))
+            return True
 
     def last_event_at(self, event_type: str) -> str | None:
         with self.engine.connect() as connection:

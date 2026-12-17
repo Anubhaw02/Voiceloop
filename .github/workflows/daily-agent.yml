@@ -49,7 +49,7 @@ jobs:
           test -n "$BASE_URL" || { echo "BASE_URL secret is missing"; exit 1; }
           test -n "$RESEND_API_KEY" || { echo "RESEND_API_KEY secret is missing"; exit 1; }
           test -n "$REMINDER_EMAIL" || { echo "REMINDER_EMAIL secret is missing"; exit 1; }
-          test -n "$GEMINI_API_KEY" || echo "::warning::GEMINI_API_KEY is not set; drafts will use templates"
+          test -n "$GEMINI_API_KEY" || echo "::warning::GEMINI_API_KEY is not set; research continues but no editorial recommendations can be drafted"
       - name: Research, draft, and remind
         if: ${{ github.event_name == 'schedule' || inputs.mode == 'daily' }}
         run: python -m brand_agent daily

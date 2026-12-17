@@ -38,7 +38,10 @@ def send_pending_review_reminder(
     force: bool = False,
 ) -> dict[str, object]:
     pending = database.pending_draft_count()
-    if pending == 0:
+    today = datetime.now(ZoneInfo(settings.raw["app"].get("timezone", "Asia/Kolkata"))).date().isoformat()
+    due = sum(1 for c in database.field_records("field_contact", latest_only=True)
+              if c["stage"] != "dismissed" and c["due"] and c["due"] <= today)
+    if pending == 0 and not due:
         return {"status": "not_needed", "pending": 0}
 
     last_sent = database.last_event_at("review_reminder_sent")
@@ -70,10 +73,13 @@ def send_pending_review_reminder(
     linkedin_pending = database.pending_draft_count("linkedin")
     x_pending = database.pending_draft_count("x")
     subject = f"{pending} Frontier Brand draft{'s' if pending != 1 else ''} need your review"
+    if due:
+        subject = f"Frontier: {due} follow-up(s) due · {pending} pending drafts"
     dashboard_url = settings.base_url
     body = f"""
     <div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;line-height:1.55">
       <h2>Your research cycle is ready</h2>
+      <p><a href="{html.escape(dashboard_url)}/fieldwork">People, problems and events</a> · {due} follow-up(s) due. No outreach was sent.</p>
       <p><strong>{pending}</strong> draft{'s are' if pending != 1 else ' is'} waiting for your judgment.</p>
       <p>LinkedIn: <strong>{linkedin_pending}</strong> &nbsp; X: <strong>{x_pending}</strong></p>
       <p>{html.escape(token_message)}</p>

@@ -3,7 +3,7 @@
     <span class="wordmark-mark" aria-hidden="true">F</span><span>Frontier</span>
   </a>
   <div class="nav-links">
-    {% for key, path, label in [('drafts', '/drafts', 'Drafts'), ('research', '/research', 'Research'), ('missions', '/missions', 'Missions'), ('brand', '/brand', 'Brand'), ('activity', '/#activity', 'Activity')] %}
+    {% for key, path, label in [('fieldwork', '/fieldwork', 'People & projects'), ('drafts', '/drafts', 'Drafts'), ('research', '/research', 'Research'), ('missions', '/missions', 'Missions'), ('brand', '/brand', 'Brand'), ('activity', '/#activity', 'Activity')] %}
     <a href="{{ path }}" {% if section == key %}aria-current="page"{% endif %}>{{ label }}</a>
     {% endfor %}
   </div>

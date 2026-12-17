@@ -16,7 +16,7 @@
 <div class="brand-grid">
   <section class="panel">
     <p class="eyebrow">WEEK OF {{ monday|upper }}</p><h2>Publishing cadence</h2>
-    <p class="section-note">Counts posts published by the agent. Targets are editorial goals, not automatic quotas.</p>
+    <p class="section-note">Counts posts published by the agent. There is no minimum posting frequency.</p>
     {% for platform, target, count in cadence %}<div class="progress-row">
       <div><strong>{{ platform|platform_label }}</strong><span>{{ count }}{% if target %} / {{ target }} target{% else %} published{% endif %}</span></div>
       {% if target %}<progress value="{{ [count, target]|min }}" max="{{ target }}" aria-label="{{ platform|platform_label }} weekly target"></progress>{% endif %}
@@ -26,7 +26,7 @@
     <p class="eyebrow">LAST 28 DAYS</p><h2>Content pillar balance</h2>
     <p class="section-note">{% if total %}{{ total }} published post{% if total != 1 %}s{% endif %}. Cross-posts count once per platform.{% else %}No agent posts in this period yet.{% endif %}</p>
     {% for topic, target, count, percent in pillars %}<div class="progress-row">
-      <div><strong>{{ topic|pillar_label }}</strong><span>{% if percent is not none %}{{ percent }}% ({{ count }}) · {% endif %}{{ target }}% plan</span></div>
+      <div><strong>{{ topic|pillar_label }}</strong><span>{% if percent is not none %}{{ percent }}% ({{ count }}){% endif %}{% if target %} · {{ target }}% plan{% endif %}</span></div>
       {% if percent is not none %}<progress value="{{ percent }}" max="100" aria-label="{{ topic|pillar_label }} share of posts"></progress>{% endif %}
     </div>{% endfor %}
   </section>

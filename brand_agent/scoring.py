@@ -30,7 +30,7 @@ def _term_coverage(text: str, terms: list[str]) -> float:
 def _source_credibility(item: ResearchItem) -> float:
     status = item.publication_status.lower()
     source_type = item.source_type.lower()
-    if source_type in PEER_REVIEWED_TYPES or "peer" in status:
+    if source_type in PEER_REVIEWED_TYPES or status == "peer_reviewed":
         return 1.0
     if source_type in OFFICIAL_TYPES:
         return 0.78
@@ -123,7 +123,8 @@ def score_item(item: ResearchItem, settings: dict[str, Any]) -> tuple[float, dic
     founder = _term_coverage(text, terms["founder"])
     actionable = _term_coverage(text, terms["actionability"])
 
-    intersection = math.sqrt(max(ai, 0.01) * max(cloud, 0.01))
+    workflow = _term_coverage(text, terms.get("workflow", []))
+    intersection = math.sqrt(max(ai, 0.01) * max(workflow if "workflow" in terms else cloud, 0.01))
     relevance = min(1.0, 0.65 * intersection + 0.35 * production)
     credibility = _source_credibility(item)
     industry_value = min(1.0, 0.65 * production + 0.35 * founder)
@@ -143,7 +144,7 @@ def score_item(item: ResearchItem, settings: dict[str, Any]) -> tuple[float, dic
     weighted = sum(components[name] * float(weights[name]) for name in components)
 
     # Penalize items that only mention one half of the Cloud x AI intersection.
-    if ai < 0.15 or cloud < 0.15:
+    if ai < 0.15 or (workflow if "workflow" in terms else cloud) < 0.15:
         weighted *= 0.72
 
     lowered_title = item.title.lower()
@@ -163,6 +164,8 @@ def score_item(item: ResearchItem, settings: dict[str, Any]) -> tuple[float, dic
     breakdown = {name: round(value * 100, 1) for name, value in components.items()}
     breakdown["ai_match"] = round(ai * 100, 1)
     breakdown["cloud_match"] = round(cloud * 100, 1)
+    if "workflow" in terms:
+        breakdown["workflow_match"] = round(workflow * 100, 1)
     return round(weighted * 100, 2), breakdown
 
 

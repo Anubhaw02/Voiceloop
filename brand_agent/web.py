@@ -20,6 +20,7 @@ from .cards import card_from_json, render_image
 from .auth import LinkedInAuthError, LinkedInOAuth, new_csrf_token, new_oauth_state
 from .config import Settings, load_settings
 from .db import Database
+from .field_routes import register_fieldwork
 from .linkedin import LinkedInPublishError, publish_linkedin_draft
 from .x_client import XError, XOAuth, pkce_pair, publish_x_draft, x_include_link, x_text_problem
 from .linkedin_format import BOLD, unicode_bold
@@ -134,6 +135,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        if not request.url.path.startswith("/static/"):
+            response.headers["Cache-Control"] = "no-store"
         if settings.is_production:
             response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         return response
@@ -294,6 +297,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         request.session.clear()
         return RedirectResponse(url="/auth/linkedin/login", status_code=303)
 
+    board = register_fieldwork(app, database, settings, local_zone, require_user, require_csrf, render_workspace)
+
     @app.get("/", response_class=HTMLResponse)
     def dashboard(request: Request, research: str = "", x: str = ""):
         redirect = require_user(request)
@@ -311,6 +316,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         next_run = next_scheduled_slot(now_local, schedule) if settings.is_production else None
         return render_workspace(request, "index.html", "home", **{
                 "counts": database.dashboard_counts(),
+                "field": board(),
+                "editorial_enabled": settings.raw["research"].get("editorial", {}).get("enabled", False),
+                "weekly_stories": database.editorial_stories(since=week_start(now_local).astimezone(timezone.utc).isoformat()),
                 "items": database.list_items(limit=3),
                 "drafts_by_platform": drafts_by_platform,
                 "actionable_counts": actionable_counts,
@@ -462,6 +470,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "brief": brief,
                 "item": item,
                 "audience_hint": audience,
+                "editorial_story": next(iter(database.editorial_stories(item_id=item.id, limit=1)), None),
                 "personal_prompt": personal_prompt,
                 "brand_goal": settings.profile.get("identity", {}).get("archetype"),
                 "feedback": database.post_feedback(draft_id) if draft.status == "published" else None,
@@ -665,6 +674,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {
             "status": "ok",
             "database_backend": database.backend,
+            "relationship_workspace": True,
+            "editorial_mode": "evidence_first" if settings.raw["research"].get("editorial", {}).get("enabled") else "legacy",
             "publish_enabled": settings.publish_enabled,
             "external_writes": settings.allow_external_writes,
         }

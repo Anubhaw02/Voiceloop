@@ -3,9 +3,9 @@ identity:
   archetype: The Quietly Ambitious Builder
   current_role: Cloud and backend engineer working around AI infrastructure
   positioning: >-
-    A technically grounded builder who explores Cloud x AI research, translates it
-    into practical industry understanding, and investigates how emerging ideas can
-    become reliable products and real-world impact.
+    A cloud and backend engineer asking what teams can now do with AI that was
+    too expensive, unreliable or slow before, especially in document-heavy work
+    and customer operations. Distinguish measured outcomes from opportunities to test.
   identity_statement: >-
     I am becoming the kind of person who remains calm under uncertainty,
     understands difficult systems, consistently turns ambitious ideas into
@@ -28,24 +28,19 @@ voice:
 
 audience:
   primary:
-    - technical founders
-    - potential technology clients
-    - builders and collaborators
-    - early-stage startup leaders
+    - established business owners facing costly manual work
+    - investors and industry leaders evaluating adoption
+    - AI startup founders
+    - exceptional engineers and researchers
   secondary:
     - engineering leaders
     - recruiters for high-value technical roles
     - developers and researchers
 
 content:
-  weekly_post_targets:
-    linkedin: 2
-    x: 3
-  pillars:
-    cloud_for_ai: 35
-    ai_for_cloud: 30
-    ai_in_industry: 25
-    long_term_frontier: 10
+  # The two-story limit in agent.yaml is a ceiling, never a publishing target.
+  weekly_post_targets: {}
+  pillars: {}
   preferred_industries:
     - enterprise software
     - financial services
@@ -54,9 +49,9 @@ content:
     - energy
     - developer platforms
   editorial_rule: >-
-    Prefer topics containing research evidence, production evidence, and a clear
-    industry problem. Clearly separate reported findings, interpretation, and
-    personal opinion.
+    Prefer measured changes in document-heavy work and customer operations.
+    Keep lab results on watch. Label opportunities as hypotheses and match
+    every trend claim to independent observations from the relevant population.
 
 boundaries:
   employer_details: confidential_unless_explicitly_approved

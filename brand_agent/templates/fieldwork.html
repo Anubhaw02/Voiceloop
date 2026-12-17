@@ -1,0 +1,165 @@
+{% extends "workspace_base.html" %}
+{% block title %}People &amp; projects · Frontier{% endblock %}
+{% block content %}
+{% macro token() %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endmacro %}
+{% macro log(person=none) %}
+<form method="post" action="/fieldwork/people" class="field-form">
+  {{ token() }}
+  {% if person %}<input type="hidden" name="key" value="{{ person.id }}">
+  {% else %}
+  <label>Name<input required name="name" maxlength="90"></label>
+  <label>Public reference (optional)<input type="url" name="url" placeholder="https://" maxlength="400"></label>
+  <label>Role<select name="role">{% for key, label in roles.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
+  <label>Problem<select name="topic">{% for key, t in tracks.items() %}<option value="{{ key }}">{{ t.title }}</option>{% endfor %}</select></label>
+  {% endif %}
+  <label>Stage<select name="stage">{% for key, label in stages.items() %}<option value="{{ key }}" {% if person and person.stage == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <label>Follow up on<input type="date" name="due" value="{{ person.due if person else '' }}"></label>
+  <label class="full">What did you promise?<input name="promise" maxlength="300" value="{{ person.promise if person else '' }}"></label>
+  <label class="full">Private note<textarea rows="3" name="note" maxlength="1200" placeholder="What did you learn? Leave out sensitive details."></textarea></label>
+  <button class="button" type="submit">Save privately</button>
+</form>
+{% endmacro %}
+<header class="page-heading">
+  <p class="eyebrow">PRIVATE WORKSPACE</p>
+  <h1>People &amp; projects</h1>
+  <p class="subtitle">Start with business owners. Learn from investors and industry leaders, then founders and builders. Nothing here contacts people or registers you for events.</p>
+  <nav class="field-tabs" aria-label="Jump to section">
+    {% for key, label in [('people','Shortlist'),('contacts','Follow-ups'),('problems','Problems'),('lab','Build lab'),('events','Events'),('outcomes','Outcomes')] %}
+    <a class="button compact" href="#{{ key }}">{{ label }}</a>
+    {% endfor %}
+  </nav>
+</header>
+{% if due %}<div class="notice-bar"><a href="#contacts">{{ due|length }} follow-up(s) due</a> · Review your commitments first.</div>{% endif %}
+<section class="panel priority-panel" id="people">
+  <p class="eyebrow">THIS WEEK · UP TO FIVE PEOPLE</p><h2>Who could teach you something?</h2>
+  <p class="section-note">Check the original work and current role first. These are research leads, not verified buyers. A published case may describe a problem already solved.</p>
+  {% for p in leads %}
+  <article class="field-row">
+    <div><small>{{ roles[p.role] }} · {{ 'Curated' if p.source == 'starter' else p.source.replace('_',' ') }}</small>
+      <h3>{{ p.name }}</h3><p>{{ p.context }}</p>
+      <a href="{{ p.url }}" rel="noreferrer" target="_blank">{{ p.title }}</a>
+    </div>
+    <div><p><strong>Ask:</strong> {{ p.ask }}</p>
+      <p><strong>Offer to build:</strong> {{ tracks[p.topic].offer }}</p>
+      <details class="inline-disclosure"><summary>Track or set aside</summary>{{ log(p) }}</details>
+    </div>
+  </article>
+  {% else %}<p>No new matches. Keep working with the people you’ve met.</p>{% endfor %}
+</section>
+<section class="panel" id="contacts">
+  <p class="eyebrow">YOUR NETWORK</p><h2>Follow-ups &amp; notes</h2>
+  {% if notice == 'person' %}<p role="status">Saved privately. No message was sent.</p>{% endif %}
+  <details class="inline-disclosure"><summary>Add someone you met</summary>{{ log() }}</details>
+  {% for p in contacts %}
+  <article class="field-row">
+    <div><small>{{ stages[p.stage] }}{% if p.due %} · {% if p.due <= today %}Due now · {% endif %}{{ p.due }}{% endif %}</small>
+      <h3>{{ p.name }}</h3><p>{{ tracks[p.topic].title }}</p>
+      {% if p.url %}<a href="{{ p.url }}" target="_blank" rel="noreferrer">{{ p.title }}</a>{% endif %}
+    </div>
+    <div>
+      {% if p.promise %}<p><strong>Promised:</strong> {{ p.promise }}</p>{% endif %}
+      <p>{{ p.note }}</p>
+      <details class="inline-disclosure"><summary>Update &amp; see history</summary>
+        {{ log(p) }}
+        {% for h in history[p.id] %}<p>{{ h.at|local_date }} · {{ stages[h.stage] }} · {{ h.note }}{% if h.promise %} · {{ h.promise }}{% endif %}</p>{% endfor %}
+      </details>
+    </div>
+  </article>
+  {% else %}<p>No people tracked yet. Start with a public source or log someone you already know.</p>{% endfor %}
+  {% if archived %}<details class="inline-disclosure"><summary>Set aside · {{ archived|length }}</summary>
+    {% for p in archived %}<h3>{{ p.name }}</h3>{{ log(p) }}{% endfor %}
+  </details>{% endif %}
+</section>
+<section class="panel" id="problems">
+  <p class="eyebrow">PROBLEMS TO VALIDATE</p><h2>What would be worth building?</h2>
+  <p class="section-note">Ranked by workflow matches and the stages you log, never your private text. Different websites may describe the same data. A score of 85+ needs an owner conversation. Even then, verify the need.</p>
+  {% for o in opportunities %}
+  <article class="field-row">
+    <div><small>{{ o.score }}/100 · {{ o.band }} · {{ o.conversations }} contacts in conversation or beyond</small>
+      <h3>{{ o.title }}</h3><p>{{ o.question }}</p>
+      <details class="inline-disclosure"><summary>Why this score? · {{ o.sources|length }} sources</summary>
+        <ul class="score-parts">{% for part, score in o.points.items() %}<li>{{ part }}: {{ score }}</li>{% endfor %}</ul>
+        {% for r in o.sources %}<p>{{ r.context }} · <a href="{{ r.url }}" target="_blank" rel="noreferrer">{{ r.title }}</a></p>{% endfor %}
+      </details>
+    </div>
+    <div>
+      <h3>{{ o.build }}</h3><p>{{ o.experiment }}</p>
+      <p><strong>Compare with:</strong> {{ o.baseline }}<br><strong>Measure:</strong> {{ o.measure }}</p>
+      {% if not active %}<form action="/fieldwork/projects" method="post">{{ token() }}
+        <input type="hidden" name="topic" value="{{ o.topic }}"><button class="button compact" name="status" value="active">Start four-week project</button>
+      </form>{% endif %}
+    </div>
+  </article>
+  {% endfor %}
+</section>
+<section class="panel" id="lab">
+  <p class="eyebrow">BUILD LAB · ONE PROJECT AT A TIME</p>
+  {% if notice == 'project' %}<p role="status">Project saved. Nothing was posted.</p>{% endif %}
+  {% if active %}
+  {% set t = tracks[active.topic] %}
+  <h2>{{ t.build }}</h2>
+  <small>Week {{ active.week }} of 4 · Review by {{ active.due }} · <a href="{{ active.source }}" rel="noreferrer" target="_blank">Original lead</a></small>
+  <p>{{ t.experiment }}<br>Baseline: {{ t.baseline }}. Measure: {{ t.measure }}.</p>
+  <ol class="field-plan">{% for step in steps %}<li {% if loop.index == active.week %}aria-current="step"{% endif %}>{{ step }}</li>{% endfor %}</ol>
+  <details class="inline-disclosure"><summary>Record the result or stop early</summary>
+    <form class="field-form" method="post" action="/fieldwork/projects">{{ token() }}
+      <input type="hidden" name="key" value="{{ active.id }}">
+      <label class="full">Private result · baseline, outcome, limitation or reason to stop<textarea name="result" minlength="20" maxlength="1800" rows="4" required></textarea></label>
+      <button class="button" name="status" value="completed">Complete project</button>
+      <button class="button" name="status" value="stopped">Stop project</button>
+    </form>
+  </details>
+  {% else %}<h2>Choose one small test</h2><p><a href="#problems">Pick a problem</a> to start. Week one is for checking that someone needs it.</p>{% endif %}
+  {% for project in projects if project.status != 'active' %}
+  <article class="story-row">
+    <small>{{ project.status|capitalize }} · {{ project.at|local_date }}</small>
+    <h3>{{ tracks[project.topic].build }}</h3>
+    <p>Private result: {{ project.result }}</p>
+    {% if project.status == 'completed' %}
+    <details class="inline-disclosure"><summary>Write a separate public project note</summary>
+      <p>Only the fields below go into a pending LinkedIn draft. Cite a public GitHub artifact you control. Your notes are not copied. The same weekly and inbox limits apply.</p>
+      <form class="field-form" method="post" action="/fieldwork/projects/{{ project.id }}/draft">{{ token() }}
+        <label class="full">What you tested against what<input name="comparison" required minlength="12" maxlength="300"></label>
+        <label class="full">What happened<textarea name="finding" rows="4" required minlength="40" maxlength="1100"></textarea></label>
+        <label class="full">What this does not prove<input name="limitation" required minlength="12" maxlength="300"></label>
+        <label class="full">Public evidence<input name="url" type="url" required maxlength="350" placeholder="https://github.com/owner/project"></label>
+        <label class="full"><span><input type="checkbox" name="confirmed" value="true" required> I checked the evidence and these fields are safe for public review.</span></label>
+        <button class="button">Create pending draft</button>
+      </form>
+    </details>
+    {% endif %}
+  </article>
+  {% endfor %}
+</section>
+<section class="panel" id="events">
+  <p class="eyebrow">DELHI NCR + ONLINE</p><h2>Upcoming events</h2>
+  <p class="section-note">Workflow matches first. Verify location, fees, timing and eligibility on the organizer’s page. No registrations are made here.</p>
+  {% for e in events %}
+  <article class="field-row">
+    <div><small>{{ e.date|local_time if e.date|length > 10 else e.date|local_date }} · {{ e.context }}</small>
+    <h3><a href="{{ e.url }}" target="_blank" rel="noreferrer">{{ e.title }}</a></h3></div>
+    <p>{{ tracks[e.topic].question if e.topic else 'Ask an operator: what manual check still holds up your team, even after automation?' }}</p>
+  </article>
+  {% else %}<p>No current matches. Check the last successful scans below.</p>{% endfor %}
+  <details class="inline-disclosure"><summary>Last successful scans</summary>
+    {% for s in scans %}<p>{{ s.id|replace('_', ' ')|capitalize }} · {{ s.at|local_time }} · {{ s.rows|length }} listings before matching</p>
+    {% else %}<p>Run research from the dashboard to refresh public listings.</p>{% endfor %}
+    <p>Results expire after seven days without a successful refresh. <a href="/#activity">Check warnings</a></p>
+  </details>
+</section>
+<section class="panel" id="outcomes">
+  <p class="eyebrow">LAST 30 DAYS</p><h2>What led to a relationship?</h2>
+  <p class="section-note">Distinct people per stage you logged, plus completed projects. Stages are not inferred from likes or views.</p>
+  <div class="today-grid summary-set">{% for key, count in metrics.items() %}<article class="metric-card"><small>{{ key }}</small><strong>{{ count }}</strong></article>{% endfor %}</div>
+  <h3>LinkedIn · latest imported period</h3>
+  {% if notice == 'invalid' %}<p class="error-banner" role="alert">Could not read the export. Check the headers, dates and size. Previous totals are unchanged.</p>{% endif %}
+  {% if analytics %}
+  <p>{{ analytics.first }} to {{ analytics.last }} · {{ analytics.days }} days reported · {{ analytics.impressions }} impressions · {{ analytics.engagements }} engagements · {{ (analytics.rate|string + '% engagement rate') if analytics.rate is not none else 'Rate unavailable' }}</p>
+  {% endif %}
+  <p class="section-note">Upload a daily export (CSV or XLSX, up to 2 MB). Use the Engagement sheet with Date (YYYY-MM-DD or MM/DD/YYYY), Impressions and Engagements. We store only totals and dates. The rate is total engagements divided by total impressions.</p>
+  <form method="post" action="/fieldwork/analytics" enctype="multipart/form-data" class="field-form">{{ token() }}
+    <label>Daily export<input type="file" name="export" accept=".csv,.xlsx" required></label>
+    <button class="button">Import totals</button>
+  </form>
+</section>
+{% endblock %}

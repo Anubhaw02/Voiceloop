@@ -71,6 +71,25 @@
     </section>
     {% endif %}
 
+    {% if editorial_story %}
+    <section class="panel" id="editorial-evidence">
+      {% if editorial_story.scope == 'personal_experiment' %}
+      <p class="eyebrow">YOUR PERSONAL EXPERIMENT</p><h2>Check your evidence before publishing</h2>
+      <p>Self-reported, not independently verified. <a href="{{ editorial_story.source_url }}" rel="noreferrer">Check public artifact</a></p>
+      {% else %}
+      <p class="eyebrow">EDITOR'S EVIDENCE CHECK</p><h2>Why this story made the shortlist</h2>
+      <p><strong>What changed:</strong> {{ editorial_story.finding }}</p>
+      <p><strong>Why now:</strong> {{ editorial_story.why_now }}</p>
+      <p><strong>Decision for {{ editorial_story.reader }}:</strong> {{ editorial_story.decision }}</p>
+      <p><strong>Compared with:</strong> {{ editorial_story.comparison }}</p>
+      <p><strong>How measured:</strong> {{ editorial_story.method_quote }}</p>
+      <blockquote>{{ editorial_story.quote }}</blockquote><a href="{{ editorial_story.source_url }}" rel="noreferrer">Read original evidence</a>
+      {% if editorial_story.peer_url %}<p><strong>Independent data:</strong> {{ editorial_story.independence }}</p>
+      <blockquote>{{ editorial_story.peer_quote }}</blockquote><a href="{{ editorial_story.peer_url }}" rel="noreferrer">Read corroborating study</a>{% endif %}
+      <p><strong>What remains unknown:</strong> {{ editorial_story.limitation }}</p>
+      {% endif %}
+    </section>
+    {% endif %}
     {% if card %}
     <section class="panel media-panel" id="post-image">
       <div><p class="eyebrow">POST IMAGE</p><h2>{{ 'Attached to this post' if card.enabled else 'Image turned off' }}</h2>{% if card.enabled %}<img class="card-preview" src="/drafts/{{ draft.id }}/card.png" alt="Post image: {{ card.title or card.headline }}">{% else %}<p class="section-note">This post will publish as text only.</p>{% endif %}</div>

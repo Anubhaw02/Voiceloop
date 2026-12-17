@@ -1,8 +1,20 @@
 # Frontier Brand Agent
 
-A private Cloud × AI research and personal-brand pipeline. It discovers credible research, ranks real-world industry relevance, creates evidence briefs and LinkedIn/X drafts, reminds the owner to review them, and publishes only after explicit approval of the exact text.
+A private applied-AI research and relationship workspace. It asks what teams can now do that was too expensive, unreliable or slow before, starting with document-heavy work and customer operations.
 
-The dashboard opens on the approval inbox. Use **Drafts** to filter the queue or open publishing history, **Research** to search the library, **Missions** to work on private reflections, and **Brand** for your positioning, weekly publishing targets, and topic mix. Targets live in `config/profile.yaml` and never publish anything automatically. Open a published post to save private feedback; engagement numbers are entered manually.
+## People & projects
+
+Open `/fieldwork` to review public leads in priority order: business owners, investors and industry leaders, AI founders, then engineers and researchers. The shortlist shows up to five people, reducing the remaining slots when you track or set aside suggestions that week. Add people you meet separately. Follow-up dates are local; only the number due goes into reminder emails. No contact requests, DMs, comments, scraping of social accounts or event registrations.
+
+The scheduled worker and **Run research** refresh six read-only sources: Zoho Books public customer cases, Blume commentary, Show HN via Algolia, Docling GitHub issues, PHDCCI and GDG Cloud New Delhi. A failed source keeps its previous results for at most seven days; past events are hidden. Public roles and case studies are starting points, not confirmed current needs. A few curated examples are available before the first run.
+
+Workflow matches group those sources and recent research by title. The interview score uses source diversity (25), operator signals (20), engineering fit (15), relationships (15), testability (10), novelty to your lab (10) and recency (5). It is a prioritization heuristic, not evidence of demand or independence. Confirm with operators before building. Start one 28-day project, compare against a simple baseline and record what happened, including a decision to stop.
+
+Private relationship and project histories are retained in the app database, not sent to the model, published or included in worker output. Do not enter confidential information. Completing a project never drafts a post. A separate opt-in form asks for a public GitHub artifact, comparison, result and limitation. It creates a self-reported LinkedIn draft subject to the same limits and manual approval, not AI verification.
+
+For analytics, import daily Date, Impressions and Engagements columns (UTF-8 CSV or XLSX Engagement sheet, max 2 MB). Only period totals and dates are stored. Each upload replaces the displayed period, not cumulative totals. Distinct contacts per logged stage and completed projects are counted separately over 30 days.
+
+The dashboard separates **Worth your attention this week** from the existing approval inbox. Each story shows the finding, the reader's decision and the caveat. Open its draft for the original evidence. **Recent research runs** shows what was held or skipped and why. Older drafts remain available; nothing is published without explicit approval of each platform's exact text.
 
 ## Operating modes
 
@@ -14,10 +26,11 @@ The same codebase supports both modes. Real credentials belong only in environme
 ## Cloud flow
 
 ```text
-GitHub Actions (daily, 08:17 Asia/Kolkata)
+GitHub Actions (daily, 08:17 and 14:17 Asia/Kolkata)
         ↓
 research → safety scan → keyword scoring → AI judge (top 20)
-        → full-paper AI brief (quote-verified claims) → AI drafts (number-checked)
+        → original full text → skip / watch / recommend
+        → quote-checked brief → drafts → final scope check → weekly shortlist
         ↓
 Neon PostgreSQL
         ↓
@@ -25,7 +38,7 @@ Resend reminder email → authenticated Render dashboard
         ↓
 edit → verify claims → approve exact text
         ↓
-LinkedIn Posts API through member OAuth
+LinkedIn or X through member OAuth, according to the reviewed draft
 ```
 
 ## Safety properties
@@ -39,8 +52,9 @@ LinkedIn Posts API through member OAuth
 - Email reminders use idempotency keys and run at most once in a 20-hour window.
 - AI (free Gemini API) only returns text. Claims must quote the source verbatim, every number in a
   draft must appear in the source, and drafts may not claim personal experience or name the employer.
-- When Gemini is unavailable, the run falls back to rule-based briefs and template drafts.
-- X publishing and automated outreach are not implemented.
+- No AI reviewer, missing original evidence, lab-only results or weak comparisons: no automatic editorial draft. Evidence review and public discovery can continue even with full queues or an exhausted weekly budget.
+- A market trend needs additional original evidence from independently collected data. The agent compares related studies and historical Census / Anthropic reports; links, populations, exact excerpts and the independence rationale remain available to the reviewer. Historical reports are not presented as fresh news.
+- At most two distinct new recommendations per Monday–Sunday week (Asia/Kolkata); LinkedIn and X versions are counted together. Rejection, retries and manual runs do not free extra slots. Automated outreach is not enabled.
 
 ## Local setup
 
@@ -77,8 +91,7 @@ The complete account setup and deployment procedure is in [`docs/DEPLOYMENT.md`]
 ## Current limitations
 
 - Free Render instances sleep when idle, so opening the dashboard can have a cold start.
-- Free-tier Gemini models are sometimes overloaded; affected runs fall back to templates. Each draft's
-  rationale names the model or template that wrote it.
-- Paywalled papers are analysed from their abstract only.
+- If the model is unavailable, the system holds the story. A shortlisting score, a matching quote or an AI scope check is not independent fact-checking: review the originals before approving.
+- If original full text is unavailable, the lead can remain in the library but cannot become a recommendation.
 - LinkedIn self-service access tokens expire, so periodic reconnection may be required.
 - Free tiers are suitable for this personal pilot but do not provide production SLAs.

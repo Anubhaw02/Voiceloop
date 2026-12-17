@@ -16,19 +16,38 @@ safety:
   minimum_claim_confidence: 0.60
 
 research:
+  fieldwork:
+    enabled: true
+    priority: [owner, leader, founder, builder]
+    weekly_people: 5
+    sources: [business_cases, venture, launches, issues, chamber, gdg]
+  editorial:
+    enabled: true
+    weekly_story_limit: 2
+    review_per_run: 4
   lookback_days: 45
   items_per_query: 12
   top_items_per_run: 5
   request_timeout_seconds: 25
   user_agent: FrontierBrandAgent/0.1 (local personal research assistant)
   arxiv_queries:
-    - '(all:"artificial intelligence" OR all:"large language model") AND (all:cloud OR all:infrastructure OR all:production)'
-    - '(all:agent OR all:agentic) AND (all:SRE OR all:AIOps OR all:"cloud operations")'
-    - '(all:"model serving" OR all:inference) AND (all:cloud OR all:serverless OR all:distributed)'
+    - '(all:"language model" OR all:"artificial intelligence") AND (all:"document processing" OR all:"information extraction" OR all:procurement)'
+    - '(all:"language model" OR all:"generative AI") AND (all:"customer support" OR all:"contact center" OR all:"field experiment")'
   openalex_queries:
-    - cloud AI production infrastructure
-    - AI agents cloud operations incident reliability
-    - large language model inference serving industry
+    - generative AI customer support field experiment productivity quality
+    - AI document processing procurement workflow human review cost
+    - business adoption generative AI firm survey tasks use over time
+  # Historical comparison data, never standalone news. Only passages obtained
+  # from the original report can support a trend; a missing passage is not evidence.
+  comparison_sources:
+    - name: US Census Bureau
+      title: "The Microstructure of AI Diffusion: Evidence from Firms, Business Functions, and Worker Tasks"
+      url: https://www.census.gov/library/working-papers/2026/adrm/CES-WP-26-25.html
+      anchor: "Using novel, nationally representative data"
+    - name: Anthropic Economic Index
+      title: "Anthropic Economic Index report: Learning curves"
+      url: https://www.anthropic.com/research/economic-index-march-2026-report
+      anchor: "This latest report studies Claude usage"
   rss_feeds:
     - name: AWS Machine Learning Blog
       url: https://aws.amazon.com/blogs/machine-learning/feed/
@@ -48,11 +67,22 @@ scoring:
     novelty: 0.15
     founder_value: 0.10
     actionability: 0.10
-  required_intersection:
-    - ai
-    - cloud
   preferred_terms:
+    workflow:
+      - customer support
+      - customer service
+      - contact center
+      - document
+      - contract review
+      - procurement
+      - tender
+      - invoice
+      - business adoption
+      - firm adoption
+      - field experiment
     ai:
+      - generative ai
+      - language model
       - artificial intelligence
       - machine learning
       - large language model

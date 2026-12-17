@@ -3,12 +3,12 @@
 {% block content %}
 <header class="workspace-hero">
   <div>
-    <p class="eyebrow">YOUR BRAND WORKSPACE</p>
-    <h1>{% if actionable_count == 1 %}1 post needs your judgment.{% elif actionable_count %}{{ actionable_count }} posts need your judgment.{% else %}You are caught up.{% endif %}</h1>
-    <p class="subtitle">{% if actionable_count %}Review the wording and evidence, and publish only what represents you.{% else %}The agent will keep researching Cloud × AI ideas for the next strong post.{% endif %}</p>
+    <p class="eyebrow">FIELD NOTES · APPLIED AI</p>
+    <h1>{% if field.due %}{{ field.due|length }} follow-up{{ 's' if field.due|length != 1 }} due.{% elif field.active %}{{ field.tracks[field.active.topic].build }}{% else %}Start with a conversation.{% endif %}</h1>
+    <p class="subtitle">{% if field.due %}Check what you promised before starting a new conversation.{% elif field.active %}Week {{ field.active.week }} of 4 · {{ field.steps[field.active.week-1] }}{% elif field.leads %}{{ field.leads[0].ask }}{% else %}Check your notes and look for recurring work that still costs someone time.{% endif %}</p>
   </div>
   <div class="hero-actions">
-    {% if actionable_count %}<a class="button primary" href="/drafts">Review ready drafts</a>{% endif %}
+    <a class="button primary" href="/fieldwork{% if field.due %}#contacts{% elif field.active %}#lab{% endif %}">People &amp; projects</a>
     <form method="post" action="/pipeline/run">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <button class="button" type="submit" {% if research_running %}disabled{% endif %}>{{ "Research running…" if research_running else "Run research" }}</button>
@@ -16,6 +16,11 @@
   </div>
 </header>
 
+<section class="field-strip" aria-label="Next steps">
+  <a href="/fieldwork#people"><small>People to learn from · {{ field.leads|length }}</small><strong>{{ field.leads[0].name if field.leads else "Review your contacts" }}</strong><span>{{ field.leads[0].context if field.leads else "See recent interactions" }}</span></a>
+  <a href="/fieldwork#problems"><small>Problem to investigate</small><strong>{{ field.opportunities[0].title if field.opportunities else "Waiting for signals" }}</strong><span>Check sources and compare projects</span></a>
+  <a href="/fieldwork#events"><small>Events · Delhi NCR + online</small><strong>{{ field.events[0].title if field.events else "No upcoming matches yet" }}</strong><span>{{ field.events[0].context if field.events else "See discovery status" }}</span></a>
+</section>
 <section class="connection-bar" aria-label="Platform connections">
   <div class="connection-status {{ 'connected' if linkedin_connected else 'attention' }}">
     <span class="status-dot" aria-hidden="true"></span>
@@ -44,13 +49,27 @@
 </section>
 {% endif %}
 
-<section class="panel priority-panel" id="approval-queue">
+{% if editorial_enabled %}
+<section class="panel priority-panel" aria-label="Weekly editorial shortlist">
+  <div class="panel-heading"><div><p class="eyebrow">APPLIED AI · WEEKLY SHORTLIST</p><h2>Worth your attention this week</h2>
+  <p class="section-note">At most two distinct stories per week, starting Monday. LinkedIn and X versions count as one. Existing drafts stay in your inbox.</p></div></div>
+  {% for story in weekly_stories %}
+  <article class="story-row"><div><small>{{ story.scope.replace('_', ' ')|capitalize }}</small><h3>{{ story.title }}</h3>
+    <p><strong>Why now:</strong> {{ story.why_now }}</p><p><strong>For {{ story.reader }}:</strong> {{ story.decision }}</p>
+    <small>Still uncertain: {{ story.limitation }}</small>
+    <div class="review-links">{% for platform, id in story.drafts.items() %}<a href="/drafts/{{ id }}">View {{ platform|platform_label }} version</a>{% endfor %}</div>
+  </div></article>
+  {% else %}<p class="empty compact">No recommendation yet this week.</p>{% endfor %}
+  {% if latest_run and latest_run.result and latest_run.result.editorial_outcome %}<p class="section-note">Latest run: {{ latest_run.result.editorial_outcome }} <a href="#activity">See decisions</a></p>{% endif %}
+</section>
+{% endif %}
+<section class="panel" id="approval-queue">
   <div class="panel-heading">
     <div><p class="eyebrow">NEEDS YOUR ATTENTION</p><h2>Posts ready for review</h2><p class="section-note">Nothing is published without approval of the exact text.</p></div>
     {% if actionable_count %}<a href="/drafts" class="button compact">Open inbox ({{ actionable_count }})</a>{% endif %}
   </div>
   {% for platform, drafts in drafts_by_platform.items() %}
-  <details class="platform-queue" {% if platform == 'linkedin' or not actionable_counts.get('linkedin') %}open{% endif %}>
+  <details class="platform-queue">
     <summary>
       <span><span class="badge {{ platform }}">{{ platform|platform_label }}</span> {{ actionable_counts.get(platform, 0) }} awaiting action</span>
       <small>{{ queue[platform].pending }}/{{ queue[platform].limit }} pending{% if queue[platform].full %} · Queue full{% endif %}</small>
@@ -101,12 +120,15 @@
       <div class="run-explanation">
         {% if result.drafts_by_platform %}<p><strong>Drafts created:</strong> {% for platform, count in result.drafts_by_platform.items() %}{{ platform|platform_label }} {{ count }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
         <ul>
+          {% if result.editorial_outcome %}<li><strong>{{ result.editorial_outcome }}</strong></li>{% endif %}
+          {% for review in result.editorial_reviews %}<li>{{ review.verdict|capitalize }}: {{ review.title }} — {{ review.reason }}</li>{% endfor %}
           {% if result.full_queues_at_start %}<li>Full at start: {{ result.full_queues_at_start|map('platform_label')|join(', ') }}. Drafting was paused for those platforms.</li>{% endif %}
           {% if result.repeated_results %}<li>{{ result.repeated_results }} source results were already in the library.</li>{% endif %}
           {% if result.quarantined_results %}<li>{{ result.quarantined_results }} source results were quarantined by the source checks.</li>{% endif %}
           {% if result.below_score_threshold %}<li>{{ result.below_score_threshold }} library items were below the relevance threshold during rescoring.</li>{% endif %}
           {% if result.already_covered %}<li>{{ result.already_covered }} shortlisted topics already had drafts on all configured platforms.</li>{% endif %}
-          <li>{{ result.candidates_reviewed }} eligible topics in the shortlist; {{ result.topics_selected }} selected for drafting.</li>
+          <li>{{ result.candidates_reviewed }} eligible topics in the shortlist; {{ result.topics_selected }} selected for briefs.</li>
+          {% if result.field_sources %}<li>Public listings checked (before matching): {% for feed, count in result.field_sources.items() %}{{ feed.replace('_', ' ') }} {{ count }}{% if not loop.last %} · {% endif %}{% endfor %}</li>{% endif %}
           {% if result.ai_skipped %}<li>{{ result.ai_skipped }} draft attempts did not pass AI drafting or validation and remain eligible for a future run.</li>{% endif %}
         </ul>
         <p class="section-note">Drafts can come from earlier research; briefs and drafts are not limited to the new results above.</p>
@@ -121,7 +143,7 @@
 
 <div class="brand-grid">
   <section class="panel" id="research">
-    <div class="panel-heading"><div><p class="eyebrow">RESEARCH RADAR</p><h2>Top ideas</h2></div><a href="/research" class="button compact">Research library</a></div>
+    <div class="panel-heading"><div><p class="eyebrow">RESEARCH RADAR</p><h2>Signals in the library</h2></div><a href="/research" class="button compact">Research library</a></div>
     <div class="research-list">{% for item in items %}{{ research_card(item) }}{% else %}<p class="empty compact">No research items yet.</p>{% endfor %}</div>
   </section>
   <section class="panel" id="missions">

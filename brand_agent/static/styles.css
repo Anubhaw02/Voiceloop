@@ -278,6 +278,31 @@ dd { margin: 0; overflow-wrap: anywhere; }
   .filter-bar > button { width: 100%; }
 }
 
+.field-strip, .field-plan { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+.field-strip a { display: grid; align-content: start; gap: 10px; padding: 20px; border: 1px solid var(--line); background: var(--panel); border-radius: var(--radius); text-decoration: none; }
+.field-strip a:hover { border-color: var(--accent); }
+.field-strip strong { font-size: 1.13rem; line-height: 1.4; }
+.field-strip span, .field-plan { color: var(--muted); font-size: .91rem; line-height: 1.5; }
+.field-strip small, .field-row small, .story-row small { color: var(--accent); line-height: 1.5; }
+.field-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 20px 0; }
+.field-row, .field-form { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px 44px; }
+.field-row, .story-row { border-top: 1px solid var(--line); padding: 22px 0; overflow-wrap: anywhere; }
+.field-row p { margin: 0 0 9px; }
+.field-row strong { color: var(--text); }
+.field-row a { text-underline-offset: 4px; line-height: 1.55; text-decoration-color: var(--accent-2); }
+.field-form { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin: 16px 0; align-items: end; }
+.field-form label { display: grid; gap: 6px; color: var(--muted); font-size: .9rem; }
+.field-form input:not([type=checkbox]), .field-form select, .field-form textarea { width: 100%; min-width: 0; min-height: 44px; border: 1px solid var(--line); background: #0d131c; color: var(--text); border-radius: 9px; padding: 10px; font: 1rem/1.45 Inter, sans-serif; }
+.field-form .full { grid-column: 1 / -1; }
+.field-plan { grid-template-columns: repeat(4, minmax(0,1fr)); padding: 0; list-style-position: inside; }
+.field-plan li { border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.field-plan [aria-current] { color: var(--accent); border-color: var(--accent); }
+.field-strip, .story-row, .field-form, .panel { overflow-wrap: anywhere; }
+@media (max-width: 840px) {
+  .field-row, .field-strip, .field-form, .field-plan { grid-template-columns: minmax(0,1fr); }
+  .topbar, .nav-links, .hero-actions { flex-wrap: wrap; gap: 12px; }
+  .workspace-hero { flex-wrap: wrap; }
+}
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .button { transition: none; }
