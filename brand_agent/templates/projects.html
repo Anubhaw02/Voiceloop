@@ -77,7 +77,7 @@
   <p class="eyebrow">WORKFLOW TEMPLATES</p><h2>Starter projects</h2>
   <p class="section-note">These are preset designs, not agent-generated proposals. Ranked by workflow matches and the stages you log, never your private text. Different websites may describe the same data. A score of 85+ needs an owner conversation. Even then, verify the need.</p>
   {% for o in opportunities %}
-  <article class="field-row">
+  <article class="field-row" id="starter-{{ o.topic }}">
     <div><small>{{ o.score }}/100 · {{ o.band }} · {{ o.conversations }} contacts in conversation or beyond</small>
       <h3>{{ o.title }}</h3><p>{{ o.question }}</p>
       {% set research = o.sources|selectattr('source', 'equalto', 'research')|first %}

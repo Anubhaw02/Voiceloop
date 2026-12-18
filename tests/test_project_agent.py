@@ -98,6 +98,10 @@ def test_critic_can_reject_and_retries_are_bounded(workspace):
     assert "clearer baseline" in router.prompts[2] and len(router.prompts) == 4
     assert not saved_ideas(db)
     assert "No new idea passed" in client.get("/projects").text
+    page = client.get("/research").text
+    assert "starter templates" in page and "Related research: " + paper().title in page
+    assert 'href="/projects#starter-procurement"' in page
+    assert 'id="starter-procurement"' in client.get("/projects").text
 
 
 def test_outage_preserves_old_suggestions_and_dismissal_sticks(workspace):

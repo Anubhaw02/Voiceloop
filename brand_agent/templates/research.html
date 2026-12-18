@@ -14,7 +14,14 @@
   </div>
   {% for idea in planner.ideas %}
     <a class="idea-link" href="/projects#idea-{{ idea.id }}"><strong>{{ idea.build }}</strong><span>{{ idea.audience }} →</span></a>
-  {% else %}<p class="section-note">No reviewed proposals waiting. <a href="/projects">Check the planner or browse starter projects.</a></p>{% endfor %}
+  {% else %}
+    <p class="section-note">No reviewed proposals waiting. These are starter templates, not AI-reviewed recommendations.</p>
+    {% for starter in planner.starters %}
+      {% set related = starter.sources|selectattr('source', 'equalto', 'research')|first %}
+      <a class="idea-link" href="/projects#starter-{{ starter.topic }}"><strong>{{ starter.build }}</strong>
+        <span>{{ 'Related research: ' ~ related.title if related else starter.title }} →</span></a>
+    {% endfor %}
+  {% endfor %}
 </section>
 <section class="panel">
   <form class="filter-bar" method="get" action="/research">

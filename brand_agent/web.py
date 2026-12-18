@@ -393,9 +393,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             query=q, topic=topic, source_type=source, newest=sort == "newest",
             offset=(page - 1) * size, limit=size + 1,
         )
+        planner = project_preview(database)
+        if not planner["ideas"]:
+            # Prefer templates with an actual library match over general starters.
+            planner["starters"] = sorted(
+                board()["opportunities"],
+                key=lambda o: not any(r["source"] == "research" for r in o["sources"]),
+            )[:3]
         return render_workspace(
             request, "research.html", "research", items=rows[:size], q=q,
-            planner=project_preview(database),
+            planner=planner,
             topic=topic, source=source, sort=sort, topics=topics, sources=sources,
             pager=pager(page, len(rows) > size, q=q, topic=topic, source=source, sort=sort),
         )
