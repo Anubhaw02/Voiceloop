@@ -18,6 +18,7 @@ from .llm import LLMError, LLMRouter, build_router
 from .x_client import x_include_link
 from .models import ResearchItem
 from .radar import scan
+from .project_agent import refresh_projects
 from .research import build_brief, build_mission, extract_claims
 from .scoring import classify_industry, classify_topic, score_item
 from .safety import scan_untrusted_text
@@ -53,6 +54,7 @@ class PipelineReport:
     editorial_outcome: str = ""
     editorial_reviews: list[dict] = field(default_factory=list)
     field_sources: dict[str, int] = field(default_factory=dict)
+    project_review: dict[str, Any] = field(default_factory=dict)
 
 
 JUDGE_SHORTLIST = 20
@@ -311,6 +313,12 @@ class ResearchPipeline:
                         report.drafts_by_platform[platform] += 1
                         available_platform_slots[platform] -= 1
 
+            projects = self.settings.raw["research"].get("project_agent", {})
+            if projects.get("enabled"):
+                try:
+                    report.project_review = refresh_projects(self.database, router, projects, report.editorial_reviews)
+                except Exception as exc:
+                    report.errors.append(f"Project planner unavailable ({type(exc).__name__}); previous ideas retained.")
             if router:
                 report.ai_calls = router.calls
                 if router.failures:
@@ -351,6 +359,7 @@ class ResearchPipeline:
                     "editorial_outcome": report.editorial_outcome,
                     "editorial_reviews": report.editorial_reviews,
                     "field_sources": report.field_sources,
+                    "project_review": report.project_review,
                 },
             )
         return report

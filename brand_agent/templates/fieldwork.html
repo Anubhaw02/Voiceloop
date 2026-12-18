@@ -1,5 +1,5 @@
 {% extends "workspace_base.html" %}
-{% block title %}People &amp; projects · Frontier{% endblock %}
+{% block title %}People · Frontier{% endblock %}
 {% block content %}
 {% macro token() %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endmacro %}
 {% macro log(person=none) %}
@@ -21,10 +21,11 @@
 {% endmacro %}
 <header class="page-heading">
   <p class="eyebrow">PRIVATE WORKSPACE</p>
-  <h1>People &amp; projects</h1>
+  <h1>People &amp; events</h1>
   <p class="subtitle">Start with business owners. Learn from investors and industry leaders, then founders and builders. Nothing here contacts people or registers you for events.</p>
   <nav class="field-tabs" aria-label="Jump to section">
-    {% for key, label in [('people','Shortlist'),('contacts','Follow-ups'),('problems','Problems'),('lab','Build lab'),('events','Events'),('outcomes','Outcomes')] %}
+    <a class="button compact" href="/projects">Project suggestions →</a>
+    {% for key, label in [('people','Shortlist'),('contacts','Follow-ups'),('events','Events'),('outcomes','Outcomes')] %}
     <a class="button compact" href="#{{ key }}">{{ label }}</a>
     {% endfor %}
   </nav>
@@ -70,67 +71,7 @@
     {% for p in archived %}<h3>{{ p.name }}</h3>{{ log(p) }}{% endfor %}
   </details>{% endif %}
 </section>
-<section class="panel" id="problems">
-  <p class="eyebrow">PROBLEMS TO VALIDATE</p><h2>What would be worth building?</h2>
-  <p class="section-note">Ranked by workflow matches and the stages you log, never your private text. Different websites may describe the same data. A score of 85+ needs an owner conversation. Even then, verify the need.</p>
-  {% for o in opportunities %}
-  <article class="field-row">
-    <div><small>{{ o.score }}/100 · {{ o.band }} · {{ o.conversations }} contacts in conversation or beyond</small>
-      <h3>{{ o.title }}</h3><p>{{ o.question }}</p>
-      <details class="inline-disclosure"><summary>Why this score? · {{ o.sources|length }} sources</summary>
-        <ul class="score-parts">{% for part, score in o.points.items() %}<li>{{ part }}: {{ score }}</li>{% endfor %}</ul>
-        {% for r in o.sources %}<p>{{ r.context }} · <a href="{{ r.url }}" target="_blank" rel="noreferrer">{{ r.title }}</a></p>{% endfor %}
-      </details>
-    </div>
-    <div>
-      <h3>{{ o.build }}</h3><p>{{ o.experiment }}</p>
-      <p><strong>Compare with:</strong> {{ o.baseline }}<br><strong>Measure:</strong> {{ o.measure }}</p>
-      {% if not active %}<form action="/fieldwork/projects" method="post">{{ token() }}
-        <input type="hidden" name="topic" value="{{ o.topic }}"><button class="button compact" name="status" value="active">Start four-week project</button>
-      </form>{% endif %}
-    </div>
-  </article>
-  {% endfor %}
-</section>
-<section class="panel" id="lab">
-  <p class="eyebrow">BUILD LAB · ONE PROJECT AT A TIME</p>
-  {% if notice == 'project' %}<p role="status">Project saved. Nothing was posted.</p>{% endif %}
-  {% if active %}
-  {% set t = tracks[active.topic] %}
-  <h2>{{ t.build }}</h2>
-  <small>Week {{ active.week }} of 4 · Review by {{ active.due }} · <a href="{{ active.source }}" rel="noreferrer" target="_blank">Original lead</a></small>
-  <p>{{ t.experiment }}<br>Baseline: {{ t.baseline }}. Measure: {{ t.measure }}.</p>
-  <ol class="field-plan">{% for step in steps %}<li {% if loop.index == active.week %}aria-current="step"{% endif %}>{{ step }}</li>{% endfor %}</ol>
-  <details class="inline-disclosure"><summary>Record the result or stop early</summary>
-    <form class="field-form" method="post" action="/fieldwork/projects">{{ token() }}
-      <input type="hidden" name="key" value="{{ active.id }}">
-      <label class="full">Private result · baseline, outcome, limitation or reason to stop<textarea name="result" minlength="20" maxlength="1800" rows="4" required></textarea></label>
-      <button class="button" name="status" value="completed">Complete project</button>
-      <button class="button" name="status" value="stopped">Stop project</button>
-    </form>
-  </details>
-  {% else %}<h2>Choose one small test</h2><p><a href="#problems">Pick a problem</a> to start. Week one is for checking that someone needs it.</p>{% endif %}
-  {% for project in projects if project.status != 'active' %}
-  <article class="story-row">
-    <small>{{ project.status|capitalize }} · {{ project.at|local_date }}</small>
-    <h3>{{ tracks[project.topic].build }}</h3>
-    <p>Private result: {{ project.result }}</p>
-    {% if project.status == 'completed' %}
-    <details class="inline-disclosure"><summary>Write a separate public project note</summary>
-      <p>Only the fields below go into a pending LinkedIn draft. Cite a public GitHub artifact you control. Your notes are not copied. The same weekly and inbox limits apply.</p>
-      <form class="field-form" method="post" action="/fieldwork/projects/{{ project.id }}/draft">{{ token() }}
-        <label class="full">What you tested against what<input name="comparison" required minlength="12" maxlength="300"></label>
-        <label class="full">What happened<textarea name="finding" rows="4" required minlength="40" maxlength="1100"></textarea></label>
-        <label class="full">What this does not prove<input name="limitation" required minlength="12" maxlength="300"></label>
-        <label class="full">Public evidence<input name="url" type="url" required maxlength="350" placeholder="https://github.com/owner/project"></label>
-        <label class="full"><span><input type="checkbox" name="confirmed" value="true" required> I checked the evidence and these fields are safe for public review.</span></label>
-        <button class="button">Create pending draft</button>
-      </form>
-    </details>
-    {% endif %}
-  </article>
-  {% endfor %}
-</section>
+<div class="notice-bar" id="problems"><a id="lab" href="/projects">Project suggestions and the Build Lab have moved to Projects →</a></div>
 <section class="panel" id="events">
   <p class="eyebrow">DELHI NCR + ONLINE</p><h2>Upcoming events</h2>
   <p class="section-note">Workflow matches first. Verify location, fees, timing and eligibility on the organizer’s page. No registrations are made here.</p>

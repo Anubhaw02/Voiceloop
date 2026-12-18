@@ -4,6 +4,12 @@ A private applied-AI research and relationship workspace. It asks what teams can
 
 ## People & projects
 
+Open **Projects** (`/projects`) or follow a suggestion at the top of **Research**. The shortlist holds up to three experiments. Each includes a source excerpt, a problem to validate with an operator, a prototype, baseline, measures, stop rule and four weekly tasks. Start one to keep its plan or set it aside to free a slot. Starter projects are labeled templates, not AI recommendations.
+
+Scheduled research also fills open slots. **Review saved research**, `python -m brand_agent projects` and the **projects** mode of the Daily brand agent workflow run just this step: no new ingestion, reminders, outreach, drafts or publication. The planner uses the existing Gemini key on the machine running it. A missing key or provider outage leaves previously accepted ideas intact.
+
+The planner considers up to 12 eligible sources from the last 60 days, prioritizing papers marked for watching and business workflow matches. A LangGraph workflow proposes ideas, verifies the exact excerpt against the saved abstract and asks the model to critique feasibility. It can revise once if none pass. These checks are not proof of commercial demand. Configure scheduled planning and shortlist size under `research.project_agent` in `config/agent.yaml`.
+
 Open `/fieldwork` to review public leads in priority order: business owners, investors and industry leaders, AI founders, then engineers and researchers. The shortlist shows up to five people, reducing the remaining slots when you track or set aside suggestions that week. Add people you meet separately. Follow-up dates are local; only the number due goes into reminder emails. No contact requests, DMs, comments, scraping of social accounts or event registrations.
 
 The scheduled worker and **Run research** refresh six read-only sources: Zoho Books public customer cases, Blume commentary, Show HN via Algolia, Docling GitHub issues, PHDCCI and GDG Cloud New Delhi. A failed source keeps its previous results for at most seven days; past events are hidden. Public roles and case studies are starting points, not confirmed current needs. A few curated examples are available before the first run.

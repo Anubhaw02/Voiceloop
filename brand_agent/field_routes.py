@@ -11,14 +11,33 @@ from fastapi.responses import RedirectResponse
 from .analytics import summarize
 from .fieldwork import ROLES, STAGES, TRACKS, field_board, identity
 from .models import ContentDraft, ResearchBrief, ResearchItem
+from .project_agent import project_preview, saved_ideas
 from .safety import scan_untrusted_text
 
 
-def register_fieldwork(app, db, settings, zone, require_user, require_csrf, render):
+def register_fieldwork(app, db, settings, zone, require_user, require_csrf, render, research_running):
     config = settings.raw["research"].get("fieldwork", {})
 
     def board():
         return field_board(db, config, datetime.now(zone))
+
+    @app.get("/projects")
+    def projects(request: Request):
+        if redirect := require_user(request):
+            return redirect
+        return render(request, "projects.html", "projects", **board(), planner=project_preview(db),
+                      running=research_running(),
+                      notice=request.query_params.get("notice"))
+
+    @app.post("/projects/{idea_id}/dismiss")
+    def dismiss(request: Request, idea_id: str, csrf_token: str = Form("")):
+        if redirect := require_user(request):
+            return redirect
+        require_csrf(request, csrf_token)
+        if not any(p["id"] == idea_id for p in saved_ideas(db)):
+            raise HTTPException(409, "Suggestion no longer available. Reload Projects.")
+        db.log_event("project_dismissed", "idea", idea_id, {})
+        return RedirectResponse("/projects?notice=dismissed", 303)
 
     @app.get("/fieldwork")
     def workspace(request: Request):
@@ -67,30 +86,39 @@ def register_fieldwork(app, db, settings, zone, require_user, require_csrf, rend
 
     @app.post("/fieldwork/projects")
     def project(request: Request, topic: str = Form(""), key: str = Form(""), status: str = Form(...),
+                idea_id: str = Form(""),
                 result: str = Form("", max_length=1800), csrf_token: str = Form("")):
         if redirect := require_user(request):
             return redirect
         require_csrf(request, csrf_token)
         state = board()
         if status == "active":
-            opportunity = next((o for o in state["opportunities"] if o["topic"] == topic), None)
-            if not opportunity:
-                raise HTTPException(400, "Choose a problem with a source")
+            if idea_id:
+                plan = next((p for p in saved_ideas(db) if p["id"] == idea_id), None)
+                if not plan:
+                    raise HTTPException(409, "Suggestion no longer available. Reload Projects.")
+                topic, source = plan["topic"], plan["source"]
+            else:
+                opportunity = next((o for o in state["opportunities"] if o["topic"] == topic), None)
+                if not opportunity:
+                    raise HTTPException(400, "Choose a problem with a source")
+                source = opportunity["sources"][0]["url"]
+                plan = None
             start = datetime.now(zone).date()
             key = uuid.uuid4().hex
             record = dict(topic=topic, start=start.isoformat(), due=(start + timedelta(days=28)).isoformat(),
-                          status=status, source=opportunity["sources"][0]["url"])
+                          status=status, source=source, idea_id=idea_id, plan=plan)
         else:
             active = state["active"]
             if not active or key != active["id"] or status not in {"completed", "stopped"}:
                 raise HTTPException(409, "Project is not active")
             if len(result.strip()) < 20:
                 raise HTTPException(400, "Record the comparison and outcome or explain why you stopped")
-            record = {k: active[k] for k in ("topic", "start", "due", "source")}
+            record = {k: active.get(k) for k in ("topic", "start", "due", "source", "plan", "idea_id")}
             record.update(result=result.strip(), status=status)
         if not db.record_project(key, record):
             raise HTTPException(409, "Another project update was saved. Refresh first.")
-        return RedirectResponse("/fieldwork?notice=project#lab", 303)
+        return RedirectResponse("/projects?notice=project#lab", 303)
 
     @app.post("/fieldwork/projects/{key}/draft")
     def public_result(request: Request, key: str, finding: str = Form(..., min_length=40, max_length=1100),
@@ -101,16 +129,16 @@ def register_fieldwork(app, db, settings, zone, require_user, require_csrf, rend
         if redirect := require_user(request):
             return redirect
         require_csrf(request, csrf_token)
-        topic = next((p["topic"] for p in db.field_records("field_project", latest_only=True)
-                      if p["id"] == key and p["status"] == "completed"), None)
-        if not topic:
+        project = next((p for p in db.field_records("field_project", latest_only=True)
+                        if p["id"] == key and p["status"] == "completed"), None)
+        if not project:
             raise HTTPException(409, "Finish the project first")
         if (not confirmed or not re.fullmatch(r"https://github\.com/[\w-]+/[\w.-]+(?:/[\w./-]+)?", url)
                 or not all(v.strip() for v in (finding, comparison, limitation))
                 or scan_untrusted_text(finding, comparison, limitation)):
             raise HTTPException(400, "Confirm a public GitHub artifact, comparison, result and limitation")
         # Explicit public inputs only. Never read the private result, contacts or notes into a draft.
-        spec = TRACKS[topic]
+        spec = project.get("plan") or TRACKS[project["topic"]]
         title = spec["build"] + " · Personal experiment"
         body = f"My experiment: {spec['build']}\n\n{comparison.strip()}\n\n{finding.strip()}\n\nLimit: {limitation.strip()}\n\n{url}"
         drafting = settings.raw["drafting"]
@@ -118,7 +146,7 @@ def register_fieldwork(app, db, settings, zone, require_user, require_csrf, rend
             raise HTTPException(400, "LinkedIn is unavailable or the note is too long")
         item = ResearchItem("lab_" + key, title, finding, url, "Personal experiment", "project",
                             topic="ai_in_industry", content_hash=hashlib.sha256(("lab_" + key).encode()).hexdigest())
-        brief = ResearchBrief("brief_" + key, item.id, title, spec["title"], finding, comparison, limitation,
+        brief = ResearchBrief("brief_" + key, item.id, title, spec.get("title") or spec["problem"], finding, comparison, limitation,
                               "No deployment implied.", "Single experiment only.", [], 0.0)
         draft = ContentDraft("draft_" + key, brief.id, "linkedin", title, body,
                              "Owner-written experiment. Verify the public artifact and remove private details.")

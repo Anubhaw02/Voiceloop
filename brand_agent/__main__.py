@@ -36,6 +36,7 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers.add_parser("init", help="Initialize the local database")
     subparsers.add_parser("run", help="Run one complete research cycle")
     subparsers.add_parser("daily", help="Run research and send a pending-review reminder")
+    subparsers.add_parser("projects", help="Plan experiments from saved sources only; no drafts or messages")
     subparsers.add_parser("remind", help="Send a reminder when drafts are pending")
     subparsers.add_parser("status", help="Show local queue and recent-run status")
     subparsers.add_parser("doctor", help="Check configuration, local model, and read-only network sources")
@@ -108,6 +109,13 @@ def main(argv: list[str] | None = None) -> int:
         result = run_daily(settings, database)
         print(json.dumps(result, indent=2))
         return 0 if result["pipeline"]["status"] != "failed" else 1
+    if args.command == "projects":
+        from .llm import build_router
+        from .project_agent import refresh_projects
+
+        print(json.dumps(refresh_projects(database, build_router(settings.raw),
+                                          settings.raw["research"].get("project_agent", {}))))
+        return 0
     if args.command == "remind":
         print(json.dumps(send_pending_review_reminder(settings=settings, database=database), indent=2))
         return 0

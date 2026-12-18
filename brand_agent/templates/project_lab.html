@@ -1,0 +1,40 @@
+<section class="panel" id="lab">
+  <p class="eyebrow">BUILD LAB · ONE PROJECT AT A TIME</p>
+  {% if notice == 'project' %}<p role="status">Project saved. Nothing was posted.</p>{% endif %}
+  {% if active %}
+  {% set t = active.plan or tracks[active.topic] %}
+  <h2>{{ t.build }}</h2>
+  <small>Week {{ active.week }} of 4 · Review by {{ active.due }} · <a href="{{ active.source }}" rel="noreferrer" target="_blank">Original lead</a></small>
+  {% if active.plan %}<p><strong>Ask {{ t.audience }}:</strong> {{ t.question }}</p><p>Stop if: {{ t.stop }}</p>{% endif %}
+  <p>{{ t.experiment }}<br>Baseline: {{ t.baseline }}. Measure: {{ t.measure }}.</p>
+  <ol class="field-plan">{% for step in (t.steps or steps) %}<li {% if loop.index == active.week %}aria-current="step"{% endif %}>{{ step }}</li>{% endfor %}</ol>
+  <details class="inline-disclosure"><summary>Record the result or stop early</summary>
+    <form class="field-form" method="post" action="/fieldwork/projects">{{ token() }}
+      <input type="hidden" name="key" value="{{ active.id }}">
+      <label class="full">Private result · baseline, outcome, limitation or reason to stop<textarea name="result" minlength="20" maxlength="1800" rows="4" required></textarea></label>
+      <button class="button" name="status" value="completed">Complete project</button>
+      <button class="button" name="status" value="stopped">Stop project</button>
+    </form>
+  </details>
+  {% else %}<h2>Choose one small test</h2><p><a href="#suggestions">Pick a problem</a> to start. Week one is for checking that someone needs it.</p>{% endif %}
+  {% for project in projects if project.status != 'active' %}
+  <article class="story-row">
+    <small>{{ project.status|capitalize }} · {{ project.at|local_date }}</small>
+    <h3>{{ (project.plan or tracks[project.topic]).build }}</h3>
+    <p>Private result: {{ project.result }}</p>
+    {% if project.status == 'completed' %}
+    <details class="inline-disclosure"><summary>Write a separate public project note</summary>
+      <p>The project name and the fields below go into a pending LinkedIn draft. Cite a public GitHub artifact you control. Your notes are not copied. The same weekly and inbox limits apply.</p>
+      <form class="field-form" method="post" action="/fieldwork/projects/{{ project.id }}/draft">{{ token() }}
+        <label class="full">What you tested against what<input name="comparison" required minlength="12" maxlength="300"></label>
+        <label class="full">What happened<textarea name="finding" rows="4" required minlength="40" maxlength="1100"></textarea></label>
+        <label class="full">What this does not prove<input name="limitation" required minlength="12" maxlength="300"></label>
+        <label class="full">Public evidence<input name="url" type="url" required maxlength="350" placeholder="https://github.com/owner/project"></label>
+        <label class="full"><span><input type="checkbox" name="confirmed" value="true" required> I checked the evidence and these fields are safe for public review.</span></label>
+        <button class="button">Create pending draft</button>
+      </form>
+    </details>
+    {% endif %}
+  </article>
+  {% endfor %}
+</section>

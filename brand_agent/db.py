@@ -387,8 +387,11 @@ class Database:
         newest: bool = False,
         offset: int = 0,
         published_since: str = "",
+        item_ids: list[str] | None = None,
     ) -> list[ResearchItem]:
         conditions = [research_items.c.score >= minimum_score]
+        if item_ids is not None:
+            conditions.append(research_items.c.id.in_(item_ids))
         if not include_quarantined:
             conditions.append(research_items.c.status != "quarantined")
         if topic:

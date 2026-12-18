@@ -25,6 +25,8 @@ from .linkedin import LinkedInPublishError, publish_linkedin_draft
 from .x_client import XError, XOAuth, pkce_pair, publish_x_draft, x_include_link, x_text_problem
 from .linkedin_format import BOLD, unicode_bold
 from .pipeline import ResearchPipeline
+from .project_agent import project_preview, refresh_projects
+from .llm import build_router
 from .workspace import ACTIONABLE, draft_angle, next_scheduled_slot, pillar_label, platform_label, week_start
 from .publishing import (
     ApprovalRequiredError,
@@ -46,11 +48,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # so it runs off the request thread. The lock prevents overlapping runs.
     research_lock = threading.Lock()
 
-    def run_research_in_background() -> None:
+    def run_research_in_background(projects_only=False) -> None:
         try:
-            pipeline.run()
+            if projects_only:
+                refresh_projects(database, build_router(settings.raw), settings.raw["research"].get("project_agent", {}))
+            else:
+                pipeline.run()
         except Exception:
             LOGGER.exception("Background research run failed")
+            if projects_only:
+                database.log_event("project_review", "agent", "latest", {"status": "failed"})
         finally:
             research_lock.release()
 
@@ -297,7 +304,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         request.session.clear()
         return RedirectResponse(url="/auth/linkedin/login", status_code=303)
 
-    board = register_fieldwork(app, database, settings, local_zone, require_user, require_csrf, render_workspace)
+    board = register_fieldwork(app, database, settings, local_zone, require_user, require_csrf, render_workspace,
+                               research_lock.locked)
 
     @app.get("/", response_class=HTMLResponse)
     def dashboard(request: Request, research: str = "", x: str = ""):
@@ -317,6 +325,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return render_workspace(request, "index.html", "home", **{
                 "counts": database.dashboard_counts(),
                 "field": board(),
+                "planner": project_preview(database),
                 "editorial_enabled": settings.raw["research"].get("editorial", {}).get("enabled", False),
                 "weekly_stories": database.editorial_stories(since=week_start(now_local).astimezone(timezone.utc).isoformat()),
                 "items": database.list_items(limit=3),
@@ -386,6 +395,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         return render_workspace(
             request, "research.html", "research", items=rows[:size], q=q,
+            planner=project_preview(database),
             topic=topic, source=source, sort=sort, topics=topics, sources=sources,
             pager=pager(page, len(rows) > size, q=q, topic=topic, source=source, sort=sort),
         )
@@ -432,20 +442,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             total=total, monday=monday.strftime("%d %b"),
         )
 
+    @app.post("/projects/refresh")
+    def review_projects(request: Request, csrf_token: str = Form("")):
+        return start_review(request, csrf_token, projects_only=True)
+
     @app.post("/pipeline/run")
     def run_pipeline(request: Request, csrf_token: str = Form("")):
+        return start_review(request, csrf_token, projects_only=False)
+
+    def start_review(request, csrf_token, *, projects_only):
         redirect = require_user(request)
         if redirect:
             return redirect
         require_csrf(request, csrf_token)
+        target = "/projects?notice=" if projects_only else "/?research="
         if not research_lock.acquire(blocking=False):
-            return RedirectResponse(url="/?research=already_running", status_code=303)
+            return RedirectResponse(url=target + "already_running", status_code=303)
         try:
-            threading.Thread(target=run_research_in_background, name="research-run", daemon=True).start()
+            threading.Thread(target=run_research_in_background, args=(projects_only,), name="research-run", daemon=True).start()
         except Exception:
             research_lock.release()
             raise
-        return RedirectResponse(url="/?research=started", status_code=303)
+        return RedirectResponse(url=target + "started", status_code=303)
 
     @app.get("/drafts/{draft_id}", response_class=HTMLResponse)
     def draft_detail(request: Request, draft_id: str):
@@ -675,6 +693,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "status": "ok",
             "database_backend": database.backend,
             "relationship_workspace": True,
+            "project_agent": "langgraph",
             "editorial_mode": "evidence_first" if settings.raw["research"].get("editorial", {}).get("enabled") else "legacy",
             "publish_enabled": settings.publish_enabled,
             "external_writes": settings.allow_external_writes,

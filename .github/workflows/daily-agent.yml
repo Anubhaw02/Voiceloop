@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "daily = full run (writes drafts); ai-preview = test AI on one item, writes nothing; ai-check = Gemini model diagnostics"
+        description: "daily = research and reminders; projects = plan from saved sources only; ai-preview / ai-check = diagnostics"
         type: choice
-        options: [daily, ai-preview, ai-check]
+        options: [daily, projects, ai-preview, ai-check]
         default: daily
 
 permissions:
@@ -29,11 +29,11 @@ jobs:
     env:
       APP_ENV: worker
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
-      BASE_URL: ${{ secrets.BASE_URL }}
-      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-      REMINDER_EMAIL: ${{ secrets.REMINDER_EMAIL }}
+      BASE_URL: ${{ inputs.mode != 'projects' && secrets.BASE_URL || '' }}
+      RESEND_API_KEY: ${{ inputs.mode != 'projects' && secrets.RESEND_API_KEY || '' }}
+      REMINDER_EMAIL: ${{ inputs.mode != 'projects' && secrets.REMINDER_EMAIL || '' }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      OPENALEX_API_KEY: ${{ secrets.OPENALEX_API_KEY }}
+      OPENALEX_API_KEY: ${{ inputs.mode != 'projects' && secrets.OPENALEX_API_KEY || '' }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -46,13 +46,18 @@ jobs:
         shell: bash
         run: |
           test -n "$DATABASE_URL" || { echo "DATABASE_URL secret is missing"; exit 1; }
-          test -n "$BASE_URL" || { echo "BASE_URL secret is missing"; exit 1; }
-          test -n "$RESEND_API_KEY" || { echo "RESEND_API_KEY secret is missing"; exit 1; }
-          test -n "$REMINDER_EMAIL" || { echo "REMINDER_EMAIL secret is missing"; exit 1; }
+          if [ "${{ inputs.mode == 'projects' }}" != "true" ]; then
+            test -n "$BASE_URL" || { echo "BASE_URL secret is missing"; exit 1; }
+            test -n "$RESEND_API_KEY" || { echo "RESEND_API_KEY secret is missing"; exit 1; }
+            test -n "$REMINDER_EMAIL" || { echo "REMINDER_EMAIL secret is missing"; exit 1; }
+          fi
           test -n "$GEMINI_API_KEY" || echo "::warning::GEMINI_API_KEY is not set; research continues but no editorial recommendations can be drafted"
       - name: Research, draft, and remind
         if: ${{ github.event_name == 'schedule' || inputs.mode == 'daily' }}
         run: python -m brand_agent daily
+      - name: Generate project suggestions only
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'projects' }}
+        run: python -m brand_agent projects
       - name: AI preview (no database writes)
         if: ${{ inputs.mode == 'ai-preview' }}
         run: python -m brand_agent ai-preview

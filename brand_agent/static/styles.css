@@ -303,6 +303,24 @@ dd { margin: 0; overflow-wrap: anywhere; }
   .topbar, .nav-links, .hero-actions { flex-wrap: wrap; gap: 12px; }
   .workspace-hero { flex-wrap: wrap; }
 }
+.idea, .idea-link, .planner-log { border-top: 1px solid var(--line); padding: 20px 0; }
+.idea:target { border-color: var(--accent); }
+.idea .panel-heading h2 { font-size: clamp(1.5rem,3vw,2rem); margin-top: 8px; }
+.idea small, .idea-link span { color: var(--accent); font-size: .85rem; }
+.idea-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px 42px; }
+.idea-grid p { margin: 4px 0 16px; }
+.idea-grid dl { grid-template-columns: 112px 1fr; line-height: 1.55; font-size: .92rem; }
+.idea-source, .idea-empty { padding: 16px; border-radius: 10px; background: var(--panel-2); }
+.idea-source blockquote { margin: 10px 0; color: var(--text); line-height: 1.5; }
+.idea-source a, .idea .card-footer a { color: var(--accent-2); font-size: .9rem; line-height: 1.5; }
+.idea-link { display: flex; gap: 10px; justify-content: space-between; flex-wrap: wrap; text-decoration: none; padding: 14px 0; }
+.idea-link:hover strong { text-decoration: underline; }
+.planner-log { padding: 12px 0; font-size: .86rem; margin-bottom: 0; }
+@media (max-width: 820px) {
+  .idea-grid { grid-template-columns: minmax(0,1fr); }
+  .idea .panel-heading { align-items: start; flex-direction: column; }
+  .idea-grid dl { grid-template-columns: 1fr; }
+}
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .button { transition: none; }

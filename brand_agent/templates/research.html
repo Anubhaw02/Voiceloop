@@ -6,6 +6,16 @@
   <p class="eyebrow">RESEARCH LIBRARY</p><h1>Research</h1>
   <p class="subtitle">Browse papers and engineering sources. Check publication status and open the original before relying on a finding.</p>
 </header>
+<section class="panel priority-panel" aria-label="Project suggestions">
+  <div class="panel-heading">
+    <div><p class="eyebrow">BUILD FROM RESEARCH</p><h2>Project suggestions</h2>
+      <p class="section-note">A paper can inspire a useful experiment even when it isn't ready to publish.</p></div>
+    <a class="button primary" href="/projects">Open Projects</a>
+  </div>
+  {% for idea in planner.ideas %}
+    <a class="idea-link" href="/projects#idea-{{ idea.id }}"><strong>{{ idea.build }}</strong><span>{{ idea.audience }} →</span></a>
+  {% else %}<p class="section-note">No reviewed proposals waiting. <a href="/projects">Check the planner or browse starter projects.</a></p>{% endfor %}
+</section>
 <section class="panel">
   <form class="filter-bar" method="get" action="/research">
     <label class="search-field">Search<input type="search" name="q" value="{{ q }}" maxlength="160" placeholder="Title or abstract"></label>

@@ -1,0 +1,100 @@
+{% extends "workspace_base.html" %}
+{% block title %}Projects · Frontier{% endblock %}
+{% macro token() %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endmacro %}
+{% block content %}
+<header class="workspace-hero page-heading">
+  <div><p class="eyebrow">RESEARCH → EXPERIMENT</p><h1>Projects</h1>
+    <p class="subtitle">Choose one problem to test in four weeks. Start with a conversation, then compare a small prototype with the way people work today.</p>
+  </div>
+  <form action="/projects/refresh" method="post">{{ token() }}
+    <button class="button primary" {% if running %}disabled{% endif %}>{{ 'Review in progress…' if running else 'Review saved research' }}</button>
+  </form>
+</header>
+<nav class="field-tabs" aria-label="Projects">
+  <a class="button compact" href="#suggestions">Suggestions · {{ planner.ideas|length }}</a>
+  <a class="button compact" href="#lab">{{ "Active project" if active else "Build lab" }}</a>
+  <a class="button compact" href="#problems">Starter projects · {{ opportunities|length }}</a>
+</nav>
+{% if running %}<p class="notice-bar" role="status">A review is running in the background. <a href="/projects">Refresh status</a></p>
+{% elif notice == 'dismissed' %}<p class="notice-bar" role="status">Suggestion set aside. The next review can fill this slot.</p>{% endif %}
+{% set run = planner.run %}
+{% set messages = {
+  "held": "No new idea passed the source and feasibility checks.",
+  "ready": "Reviewed proposals are ready to explore.",
+  "full": "The shortlist is full. Start or set aside an idea to make room.",
+  "offline": "The AI reviewer was unavailable. The scheduled worker will try again.",
+  "no_sources": "No other eligible recent sources. Run research from the dashboard for new material.",
+  "failed": "The project review failed. Earlier proposals are still available."
+} %}
+{% if active %}{% include "project_lab.html" %}{% endif %}
+<section class="panel priority-panel" id="suggestions">
+  <p class="eyebrow">FROM YOUR LIBRARY</p><h2>Project suggestions</h2>
+  <p class="section-note">Up to three ideas. A source motivates the test; it doesn’t prove demand. Reviewing saved research won’t create posts or send messages.</p>
+  {% if run %}<p class="planner-log" role="status">{{ run.at|local_time }} · {% if run.checked is defined %}{{ run.checked }} sources considered · {{ run.added }} added · {% endif %}{{ messages.get(run.status, '') }}</p>{% endif %}
+  {% for p in planner.ideas %}
+  <article class="idea" id="idea-{{ p.id }}">
+    <div class="panel-heading">
+      <div><small>0{{ loop.index }} · {{ p.audience }}</small><h2>{{ p.build }}</h2></div>
+      {% if not active %}
+      <form action="/fieldwork/projects" method="post">{{ token() }}
+        <input type="hidden" name="idea_id" value="{{ p.id }}">
+        <button class="button primary" name="status" value="active">Start four-week project</button>
+      </form>
+      {% else %}<a href="#lab" class="button compact">Finish active project first</a>{% endif %}
+    </div>
+    <div class="idea-grid">
+      <div>
+        <h3>Problem to validate</h3><p>{{ p.problem }}</p>
+        <h3>Ask an operator</h3><p>{{ p.question }}</p>
+        <aside class="idea-source">
+          <small>{{ p.source_name }}{% if p.source_date %} · {{ p.source_date }}{% endif %} · Source excerpt</small>
+          <blockquote>“{{ p.quote }}”</blockquote>
+          <a href="{{ p.source }}" target="_blank" rel="noreferrer">{{ p.source_title }} ↗</a>
+        </aside>
+      </div>
+      <div>
+        <h3>What to build</h3><p>{{ p.experiment }}</p>
+        <dl><dt>Compare with</dt><dd>{{ p.baseline }}</dd><dt>Measure</dt><dd>{{ p.measure }}</dd><dt>When to stop</dt><dd>{{ p.stop }}</dd></dl>
+      </div>
+    </div>
+    <details class="inline-disclosure"><summary>Four-week plan</summary>
+      <ol class="field-plan">{% for step in p.steps %}<li>{{ step }}</li>{% endfor %}</ol>
+    </details>
+    <div class="card-footer"><a href="/fieldwork#people">Find people to interview</a>
+      <form method="post" action="/projects/{{ p.id }}/dismiss">{{ token() }}<button class="text-button">Set aside this idea</button></form>
+    </div>
+  </article>
+  {% else %}
+  <div class="idea-empty">
+    <h3>No reviewed projects waiting</h3>
+    <p>Use “Review saved research” to look for a new test. The planner also runs with scheduled research.</p>
+    <a class="button" href="#problems">Browse starter projects →</a>
+  </div>
+  {% endfor %}
+</section>
+{% if not active %}{% include "project_lab.html" %}{% endif %}
+<section class="panel" id="problems">
+  <p class="eyebrow">WORKFLOW TEMPLATES</p><h2>Starter projects</h2>
+  <p class="section-note">These are preset designs, not agent-generated proposals. Ranked by workflow matches and the stages you log, never your private text. Different websites may describe the same data. A score of 85+ needs an owner conversation. Even then, verify the need.</p>
+  {% for o in opportunities %}
+  <article class="field-row">
+    <div><small>{{ o.score }}/100 · {{ o.band }} · {{ o.conversations }} contacts in conversation or beyond</small>
+      <h3>{{ o.title }}</h3><p>{{ o.question }}</p>
+      {% set research = o.sources|selectattr('source', 'equalto', 'research')|first %}
+      {% if research %}<p>Related research: <a href="{{ research.url }}" target="_blank" rel="noreferrer">{{ research.title }} ↗</a></p>{% endif %}
+      <details class="inline-disclosure"><summary>Why this score? · {{ o.sources|length }} sources</summary>
+        <ul class="score-parts">{% for part, score in o.points.items() %}<li>{{ part }}: {{ score }}</li>{% endfor %}</ul>
+        {% for r in o.sources %}<p>{{ r.context }} · <a href="{{ r.url }}" target="_blank" rel="noreferrer">{{ r.title }}</a></p>{% endfor %}
+      </details>
+    </div>
+    <div>
+      <h3>{{ o.build }}</h3><p>{{ o.experiment }}</p>
+      <p><strong>Compare with:</strong> {{ o.baseline }}<br><strong>Measure:</strong> {{ o.measure }}</p>
+      {% if not active %}<form action="/fieldwork/projects" method="post">{{ token() }}
+        <input type="hidden" name="topic" value="{{ o.topic }}"><button class="button compact" name="status" value="active">Start four-week project</button>
+      </form>{% endif %}
+    </div>
+  </article>
+  {% else %}<p>No matching starter projects yet.</p>{% endfor %}
+</section>
+{% endblock %}

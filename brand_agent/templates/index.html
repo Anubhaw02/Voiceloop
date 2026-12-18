@@ -4,11 +4,12 @@
 <header class="workspace-hero">
   <div>
     <p class="eyebrow">FIELD NOTES · APPLIED AI</p>
-    <h1>{% if field.due %}{{ field.due|length }} follow-up{{ 's' if field.due|length != 1 }} due.{% elif field.active %}{{ field.tracks[field.active.topic].build }}{% else %}Start with a conversation.{% endif %}</h1>
-    <p class="subtitle">{% if field.due %}Check what you promised before starting a new conversation.{% elif field.active %}Week {{ field.active.week }} of 4 · {{ field.steps[field.active.week-1] }}{% elif field.leads %}{{ field.leads[0].ask }}{% else %}Check your notes and look for recurring work that still costs someone time.{% endif %}</p>
+    <h1>{% if field.due %}{{ field.due|length }} follow-up{{ 's' if field.due|length != 1 }} due.{% elif field.active %}{{ (field.active.plan or field.tracks[field.active.topic]).build }}{% else %}Start with a conversation.{% endif %}</h1>
+    <p class="subtitle">{% if field.due %}Check what you promised before starting a new conversation.{% elif field.active %}Week {{ field.active.week }} of 4 · {{ (field.active.plan.steps if field.active.plan else field.steps)[field.active.week-1] }}{% elif field.leads %}{{ field.leads[0].ask }}{% else %}Check your notes and look for recurring work that still costs someone time.{% endif %}</p>
   </div>
   <div class="hero-actions">
-    <a class="button primary" href="/fieldwork{% if field.due %}#contacts{% elif field.active %}#lab{% endif %}">People &amp; projects</a>
+    {% if field.due %}<a class="button primary" href="/fieldwork#contacts">Review follow-ups</a>
+    {% else %}<a class="button primary" href="/projects{% if field.active %}#lab{% endif %}">{{ 'My project' if field.active else 'Project suggestions' }}</a>{% endif %}
     <form method="post" action="/pipeline/run">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <button class="button" type="submit" {% if research_running %}disabled{% endif %}>{{ "Research running…" if research_running else "Run research" }}</button>
@@ -18,7 +19,7 @@
 
 <section class="field-strip" aria-label="Next steps">
   <a href="/fieldwork#people"><small>People to learn from · {{ field.leads|length }}</small><strong>{{ field.leads[0].name if field.leads else "Review your contacts" }}</strong><span>{{ field.leads[0].context if field.leads else "See recent interactions" }}</span></a>
-  <a href="/fieldwork#problems"><small>Problem to investigate</small><strong>{{ field.opportunities[0].title if field.opportunities else "Waiting for signals" }}</strong><span>Check sources and compare projects</span></a>
+  <a href="/projects"><small>Project suggestions · {{ planner.ideas|length }} reviewed</small><strong>{{ planner.ideas[0].build if planner.ideas else 'Explore four-week projects' }}</strong><span>Compare problems, sources and experiments</span></a>
   <a href="/fieldwork#events"><small>Events · Delhi NCR + online</small><strong>{{ field.events[0].title if field.events else "No upcoming matches yet" }}</strong><span>{{ field.events[0].context if field.events else "See discovery status" }}</span></a>
 </section>
 <section class="connection-bar" aria-label="Platform connections">
@@ -121,6 +122,7 @@
         {% if result.drafts_by_platform %}<p><strong>Drafts created:</strong> {% for platform, count in result.drafts_by_platform.items() %}{{ platform|platform_label }} {{ count }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
         <ul>
           {% if result.editorial_outcome %}<li><strong>{{ result.editorial_outcome }}</strong></li>{% endif %}
+          {% if result.project_review %}<li><a href="/projects">Project planner</a> · {{ result.project_review.checked }} sources considered · {{ result.project_review.added }} suggestions added · {{ result.project_review.status|replace('_', ' ') }}</li>{% endif %}
           {% for review in result.editorial_reviews %}<li>{{ review.verdict|capitalize }}: {{ review.title }} — {{ review.reason }}</li>{% endfor %}
           {% if result.full_queues_at_start %}<li>Full at start: {{ result.full_queues_at_start|map('platform_label')|join(', ') }}. Drafting was paused for those platforms.</li>{% endif %}
           {% if result.repeated_results %}<li>{{ result.repeated_results }} source results were already in the library.</li>{% endif %}

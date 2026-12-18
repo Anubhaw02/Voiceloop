@@ -16,6 +16,10 @@ safety:
   minimum_claim_confidence: 0.60
 
 research:
+  project_agent:
+    enabled: true
+    shortlist: 3
+    lookback_days: 60
   fieldwork:
     enabled: true
     priority: [owner, leader, founder, builder]
